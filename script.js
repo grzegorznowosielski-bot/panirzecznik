@@ -37,7 +37,7 @@ async function requestFormToken() {
   if (!response.ok || !result.token) {
     throw new Error(result.message || "Nie udało się przygotować formularza.");
   }
-  return result.token;
+  return { token: result.token, readyAt: performance.now() + (result.min_wait_ms || 0) };
 }
 
 function prepareFormToken() {
@@ -92,10 +92,14 @@ if (form) {
     }
 
     try {
-      const token = (await prepareFormToken()) || (await requestFormToken());
+      const challenge = (await prepareFormToken()) || (await requestFormToken());
       formTokenRequest = null;
+      const remaining = challenge.readyAt - performance.now();
+      if (remaining > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, remaining));
+      }
       const formData = new FormData(form);
-      formData.set("form_token", token);
+      formData.set("form_token", challenge.token);
       const response = await fetch(form.action, {
         method: "POST",
         body: formData,

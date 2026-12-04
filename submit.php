@@ -35,17 +35,24 @@ if ($method === 'GET') {
     $_SESSION['tokens'] = array_slice($_SESSION['tokens'] ?? [], -7, null, true);
     $_SESSION['tokens'][$token] = time() + 1800;
     session_write_close();
-    respond(200, ['token' => $token]);
+    respond(200, ['token' => $token, 'min_wait_ms' => 2500]);
 }
 
 $token = $_POST['form_token'] ?? '';
-$valid = is_string($token) && ($_SESSION['tokens'][$token] ?? 0) >= time();
+$expires = is_string($token) ? ($_SESSION['tokens'][$token] ?? 0) : 0;
+$now = time();
+$valid = $expires >= $now;
+$tooFast = $valid && $now < $expires - 1798;
 if ($valid) {
     unset($_SESSION['tokens'][$token]);
 }
 session_write_close();
 if (!$valid) {
     respond(403, ['ok' => false, 'message' => 'Sesja formularza wygasła. Kliknij ponownie „Wyślij zgłoszenie”.']);
+}
+
+if ($tooFast) {
+    respond(429, ['ok' => false, 'message' => 'Odczekaj chwilę i wyślij zgłoszenie ponownie.']);
 }
 
 $limits = ['name' => 240, 'email' => 254, 'phone' => 80, 'business' => 4000, 'challenge' => 4000, 'outcome' => 4000];
@@ -56,7 +63,7 @@ foreach ($limits as $field => $limit) {
     }
 }
 
-function allow_submission(string $ip): ?bool {
+function allow_submission(string $ip, string $email): ?bool {
     $file = dirname(__DIR__).'/pani-private/consultation-rate.json';
     $handle = @fopen($file, 'c+');
     if ($handle === false) return null;
@@ -68,15 +75,16 @@ function allow_submission(string $ip): ?bool {
     $now = time();
     $state = json_decode(stream_get_contents($handle), true);
     $active = array_filter(is_array($state) ? $state : [], static fn($entry) => ($entry['until'] ?? 0) > $now);
-    $key = hash('sha256', $ip);
-    $entry = $active[$key] ?? ['until' => $now + 900, 'count' => 0];
-    if ($entry['count'] >= 3) {
-        fclose($handle);
-        return false;
+    $keys = [hash('sha256', $ip), hash('sha256', 'email:'.strtolower($email))];
+    foreach ($keys as $key) {
+        $entry = $active[$key] ?? ['until' => $now + 900, 'count' => 0];
+        if ($entry['count'] >= 3) {
+            fclose($handle);
+            return false;
+        }
+        $entry['count']++;
+        $active[$key] = $entry;
     }
-
-    $entry['count']++;
-    $active[$key] = $entry;
     $data = json_encode($active);
     $saved = $data !== false && rewind($handle) && ftruncate($handle, 0)
         && fwrite($handle, $data) === strlen($data) && fflush($handle);
@@ -117,7 +125,7 @@ if (
     exit;
 }
 
-$allowed = allow_submission($_SERVER['REMOTE_ADDR'] ?? '');
+$allowed = allow_submission($_SERVER['REMOTE_ADDR'] ?? '', $email);
 if ($allowed === false) {
     respond(429, ['ok' => false, 'message' => 'Wysłano już kilka zgłoszeń. Spróbuj ponownie za 15 minut.']);
 }
