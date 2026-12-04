@@ -31,11 +31,11 @@ jobs:
           set -eu
           target='ftp://ostudios.ftp.dhosting.pl/pani-private'
           credentials="iriph4_panirzecznik:${DHOST_FTP_PASS}"
-          if curl --silent --fail --ssl-reqd --user "$credentials" --head "$target/regulamin-zakupu.html" >/dev/null; then
+          if curl --silent --fail --max-time 45 --ssl-reqd --user "$credentials" --head "$target/regulamin-zakupu.html" >/dev/null; then
             exit 0
           fi
-          curl --silent --show-error --fail --ssl-reqd --user "$credentials" \
+          curl --silent --show-error --fail --max-time 45 --ssl-reqd --user "$credentials" \
             --ftp-create-dirs --upload-file regulamin.html \
-            --quote '-RNFR pani-private/regulamin-zakupu.html.tmp' \
-            --quote '-RNTO pani-private/regulamin-zakupu.html' \
+            --quote '-RNFR regulamin-zakupu.html.tmp' \
+            --quote '-RNTO regulamin-zakupu.html' \
             "$target/regulamin-zakupu.html.tmp"
