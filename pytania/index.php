@@ -37,6 +37,9 @@ $ready = is_array($config) && !empty($config['enabled']) && !empty($config['secr
 .product-price small,.product-delivery{font:600 14px/1.45 Archivo,Arial,sans-serif}
 .product-delivery{margin:0 0 15px;color:inherit;text-align:left}
 .product-buy{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.product-buy[disabled]{background:#e8e8e3;color:#4a4a45;cursor:default}
+.product-intro{margin:20px 0 0;font-size:clamp(21px,2.1vw,30px);font-weight:800;line-height:1.2;color:inherit;text-align:left}
+.product-copy{margin-top:12px}
 .product-dates,.product-status{margin:10px 0 0;font-size:14px;font-weight:700;color:inherit;text-align:left}
 .product-cover{margin:0;padding:clamp(16px,3vw,34px);border:2px solid var(--ink);background:var(--panel);box-shadow:8px 8px 0 var(--ink)}
 .product-cover img{display:block;width:min(100%,360px);height:auto;margin:auto}
@@ -62,14 +65,16 @@ $ready = is_array($config) && !empty($config['enabled']) && !empty($config['secr
 <section aria-labelledby="product-name">
 <h1 class="product-title" id="product-name">Rozmowa, która buduje markę</h1>
 <p class="product-byline">Anna Nowosielska</p>
-<p class="product-copy">Poproś kogoś, żeby zadał Ci te pytania jak w wywiadzie. Zobacz, jak opowiadasz o swojej pracy i które odpowiedzi chcesz rozwinąć przed kamerą.</p>
+<p class="product-intro">Zrób próbny wywiad o swojej marce.</p>
+<p class="product-copy">Daj tę listę komuś, z kim dobrze Ci się rozmawia. Niech Ci zada pytania, a Ty odpowiedz tak, jak mówisz na co dzień. Z tych odpowiedzi możesz wybrać tematy do rolek, wywiadu albo do pierwszego filmu o tym, czym się zajmujesz.</p>
 <div class="product-details">
 <p class="product-price">19,00 zł <small>brutto</small></p>
 <p class="product-delivery">PDF otrzymasz e-mailem po potwierdzeniu płatności.</p>
 <?php if ($now >= $ends): ?>
 <p class="product-status">Sprzedaż zakończona.</p>
 <?php elseif ($now < $starts): ?>
-<p class="product-status">Sprzedaż rusza 5 grudnia i potrwa do 6 grudnia, do 23:59.</p>
+<button class="btn product-buy" type="button" disabled>Kup PDF za 19,00 zł</button>
+<p class="product-status">Sprzedaż od 5 grudnia, godz. 00:00, do 6 grudnia, godz. 23:59.</p>
 <?php elseif ($ready): ?>
 <a class="btn product-buy" href="https://buy.stripe.com/14A3cv5X63SDgdQgPHgUM00">Kup PDF za 19,00 zł</a>
 <p class="product-dates">Do 6 grudnia, do 23:59.</p>
