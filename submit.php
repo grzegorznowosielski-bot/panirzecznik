@@ -2,14 +2,86 @@
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode([
-        'ok' => false,
-        'message' => 'Metoda niedozwolona.'
-    ]);
+function respond(int $status, array $result): void {
+    http_response_code($status);
+    echo json_encode($result, JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? '';
+if (!in_array($method, ['GET', 'POST'], true)) {
+    header('Allow: GET, POST');
+    respond(405, ['ok' => false, 'message' => 'Metoda niedozwolona.']);
+}
+
+if ($method === 'POST' && !empty($_POST['website'])) {
+    respond(200, ['ok' => true]);
+}
+
+session_name('pani_consultation');
+if (!session_start([
+    'use_strict_mode' => 1,
+    'cookie_secure' => true,
+    'cookie_httponly' => true,
+    'cookie_samesite' => 'Lax',
+])) {
+    respond(503, ['ok' => false, 'message' => 'Formularz jest chwilowo niedostępny.']);
+}
+
+if ($method === 'GET') {
+    $token = bin2hex(random_bytes(32));
+    $_SESSION['tokens'] = array_slice($_SESSION['tokens'] ?? [], -7, null, true);
+    $_SESSION['tokens'][$token] = time() + 1800;
+    session_write_close();
+    respond(200, ['token' => $token]);
+}
+
+$token = $_POST['form_token'] ?? '';
+$valid = is_string($token) && ($_SESSION['tokens'][$token] ?? 0) >= time();
+if ($valid) {
+    unset($_SESSION['tokens'][$token]);
+}
+session_write_close();
+if (!$valid) {
+    respond(403, ['ok' => false, 'message' => 'Sesja formularza wygasła. Kliknij ponownie „Wyślij zgłoszenie”.']);
+}
+
+$limits = ['name' => 240, 'email' => 254, 'phone' => 80, 'business' => 4000, 'challenge' => 4000, 'outcome' => 4000];
+foreach ($limits as $field => $limit) {
+    $value = $_POST[$field] ?? '';
+    if (!is_string($value) || strlen($value) > $limit) {
+        respond(422, ['ok' => false, 'message' => 'Sprawdź długość wprowadzonych odpowiedzi.']);
+    }
+}
+
+function allow_submission(string $ip): ?bool {
+    $file = dirname(__DIR__).'/pani-private/consultation-rate.json';
+    $handle = @fopen($file, 'c+');
+    if ($handle === false) return null;
+    if (!flock($handle, LOCK_EX)) {
+        fclose($handle);
+        return null;
+    }
+
+    $now = time();
+    $state = json_decode(stream_get_contents($handle), true);
+    $active = array_filter(is_array($state) ? $state : [], static fn($entry) => ($entry['until'] ?? 0) > $now);
+    $key = hash('sha256', $ip);
+    $entry = $active[$key] ?? ['until' => $now + 900, 'count' => 0];
+    if ($entry['count'] >= 3) {
+        fclose($handle);
+        return false;
+    }
+
+    $entry['count']++;
+    $active[$key] = $entry;
+    $data = json_encode($active);
+    $saved = $data !== false && rewind($handle) && ftruncate($handle, 0)
+        && fwrite($handle, $data) === strlen($data) && fflush($handle);
+    fclose($handle);
+    return $saved ? true : null;
 }
 
 function sanitize_text(string $value): string {
@@ -21,11 +93,6 @@ function sanitize_text(string $value): string {
 function sanitize_multiline(string $value): string {
     $value = trim($value);
     return filter_var($value, FILTER_SANITIZE_SPECIAL_CHARS);
-}
-
-if (!empty($_POST['website'])) {
-    echo json_encode(['ok' => true]);
-    exit;
 }
 
 $name = sanitize_text($_POST['name'] ?? '');
@@ -48,6 +115,14 @@ if (
         'message' => 'Uzupełnij wszystkie wymagane pola.'
     ]);
     exit;
+}
+
+$allowed = allow_submission($_SERVER['REMOTE_ADDR'] ?? '');
+if ($allowed === false) {
+    respond(429, ['ok' => false, 'message' => 'Wysłano już kilka zgłoszeń. Spróbuj ponownie za 15 minut.']);
+}
+if ($allowed === null) {
+    respond(503, ['ok' => false, 'message' => 'Formularz jest chwilowo niedostępny.']);
 }
 
 $to = 'info@panirzecznik.pl';

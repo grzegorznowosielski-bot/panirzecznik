@@ -26,11 +26,33 @@ if (fadeElements.length > 0) {
   fadeElements.forEach((el) => observer.observe(el));
 }
 
+let formTokenRequest;
+
+async function requestFormToken() {
+  const response = await fetch(form.action, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  const result = await response.json();
+  if (!response.ok || !result.token) {
+    throw new Error(result.message || "Nie udało się przygotować formularza.");
+  }
+  return result.token;
+}
+
+function prepareFormToken() {
+  if (!formTokenRequest) {
+    formTokenRequest = requestFormToken().catch(() => null);
+  }
+  return formTokenRequest;
+}
+
 function openModal() {
   if (!modal) return;
   modal.classList.add("is-open");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("modal-open");
+  if (form) prepareFormToken();
 }
 
 function closeModal() {
@@ -70,8 +92,11 @@ if (form) {
     }
 
     try {
+      const token = (await prepareFormToken()) || (await requestFormToken());
+      formTokenRequest = null;
       const formData = new FormData(form);
-      const response = await fetch("./submit.php", {
+      formData.set("form_token", token);
+      const response = await fetch(form.action, {
         method: "POST",
         body: formData,
         headers: {
@@ -89,8 +114,10 @@ if (form) {
       if (formSuccess) {
         formSuccess.hidden = false;
       }
-    } catch (_error) {
+    } catch (error) {
+      formTokenRequest = null;
       if (formError) {
+        formError.textContent = error.message || "Spróbuj ponownie za chwilę.";
         formError.hidden = false;
       }
     } finally {
