@@ -25,15 +25,23 @@ if(($event['livemode']??null)!==true || ($s['livemode']??null)!==true || ($s['ob
 if(($s['payment_status']??'')!=='paid') finish(200);
 if(($s['currency']??'')!=='pln' || ($s['amount_total']??0)!==1900 || ($s['consent']['terms_of_service']??'')!=='accepted') finish(422);
 $id=$s['id']??''; $email=$s['customer_details']['email']??'';
-if(!preg_match('/^cs_live_[A-Za-z0-9_]+$/D',$id) || !is_string($email) || !filter_var($email,FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/',$email)) finish(422);
+if(!is_string($id) || !preg_match('/^cs_live_[A-Za-z0-9_]+$/D',$id) || !is_string($email) || !filter_var($email,FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/',$email)) finish(422);
 $pdf=$private.'/produkt.pdf'; $terms=$private.'/regulamin-zakupu.html';
 if(!is_readable($pdf) || !is_readable($terms)) finish(503);
 $state=$private.'/orders';
 if(!is_dir($state) && !@mkdir($state,0700) && !is_dir($state)) finish(503);
-$lock=@fopen($state.'/'.hash('sha256',$id).'.json','c+');
+$orderPath = $state.'/'.hash('sha256',$id).'.json';
+// Keep the lock on the original file to coordinate with already deployed workers.
+$lock = @fopen($orderPath, 'c+');
 if(!$lock || !flock($lock,LOCK_EX)) finish(503);
 $previous=json_decode(stream_get_contents($lock),true);
 if(($previous['status']??'')==='sent') { fclose($lock); finish(200); }
+// If delivery was interrupted after handing mail to the server, reconcile manually.
+$deliveryMarker = $orderPath.'.sending';
+if (file_exists($deliveryMarker)) {
+    error_log('Stripe delivery requires reconciliation for order '.hash('sha256', $id));
+    finish(503);
+}
 // No claim of waiver: statutory withdrawal remains available unless separate valid consent is implemented.
 $body="Dziękuję za zakup!\n\nW załączniku znajdziesz listę 14 pytań oraz regulamin obowiązujący przy zakupie.\nCena: 19,00 zł brutto. Sprzedawca: Outstanding Studios sp. z o.o.\nAkceptacja regulaminu została odnotowana. Zachowujesz ustawowe prawo odstąpienia od umowy na zasadach regulaminu.\nKontakt: info@panirzecznik.pl\n\nAnia | Pani Rzecznik";
 $boundary='pr_'.bin2hex(random_bytes(24));
@@ -45,7 +53,25 @@ foreach([[$pdf,'application/pdf','14-pytan-na-start.pdf'],[$terms,'text/html','r
 }
 $message.="--$boundary--\r\n";
 $subject='=?UTF-8?B?'.base64_encode('Pani Rzecznik - Twoja lista 14 pytań').'?=';
-if(!@mail($email,$subject,$message,implode("\r\n",$headers))) {fclose($lock);finish(503);}
-rewind($lock); ftruncate($lock,0); $saved=fwrite($lock,json_encode(['status'=>'sent','time'=>gmdate('c'),'event'=>$event['id']??''])) ; fflush($lock); fclose($lock);
-if($saved===false) finish(503);
+// Reserve the send before calling the mail transport. A confirmed transport
+// failure releases the reservation for Stripe's automatic retry.
+umask(0077);
+$reservation = @fopen($deliveryMarker, 'x');
+if (!$reservation) finish(503);
+fclose($reservation);
+
+if (!@mail($email, $subject, $message, implode("\r\n", $headers))) {
+    @unlink($deliveryMarker);
+    error_log('Stripe delivery failed for order '.hash('sha256', $id));
+    finish(503);
+}
+
+$record = json_encode(['status'=>'sent','time'=>gmdate('c'),'event'=>$event['id']??'']);
+if ($record === false || !rewind($lock) || !ftruncate($lock, 0)
+    || fwrite($lock, $record) !== strlen($record) || !fflush($lock)
+    || (function_exists('fsync') && !fsync($lock))) {
+    finish(503);
+}
+@unlink($deliveryMarker);
+fclose($lock);
 finish(200);
