@@ -49,6 +49,35 @@ $headers=['MIME-Version: 1.0','From: Pani Rzecznik <info@panirzecznik.pl>','Repl
 $message="--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($body));
 foreach([[$pdf,'application/pdf','14-pytan-na-start.pdf'],[$terms,'text/html','regulamin-zakupu.html']] as [$path,$mime,$name]){
  $bytes=file_get_contents($path); if($bytes===false || strlen($bytes)>10000000) {fclose($lock);finish(503);}
+ if ($mime === 'text/html') {
+     if (!preg_match('~<main\b[^>]*>.*?</main>~is', $bytes, $matches)) finish(503);
+     $main = preg_replace('~<div class="legal-tag">.*?</div>~is', '', $matches[0]);
+     $main = str_replace('href="/', 'href="https://panirzecznik.pl/', $main);
+     $bytes = "\xEF\xBB\xBF".<<<HTML
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regulamin zakupu | Pani Rzecznik</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#252025;font:16px/1.65 system-ui,Arial,sans-serif}
+main{width:min(100%,760px);margin:auto;padding:32px 22px 48px;overflow-wrap:anywhere}
+h1{font-size:2rem;line-height:1.15;margin:0 0 .4em}
+h2{font-size:1.2rem;line-height:1.35;margin:1.5em 0 .45em}
+p,li{margin:0 0 .7em}
+a{color:#8f1a4c}
+.legal-dot{color:#ad1f59}
+</style>
+</head>
+<body>
+$main
+</body>
+</html>
+HTML;
+     $mime .= '; charset=UTF-8';
+ }
  $message.="--$boundary\r\nContent-Type: $mime; name=\"$name\"\r\nContent-Disposition: attachment; filename=\"$name\"\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($bytes));
 }
 $message.="--$boundary--\r\n";
