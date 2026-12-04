@@ -25,31 +25,33 @@ $ready = is_array($config) && !empty($config['enabled']) && !empty($config['secr
 <link rel="stylesheet" href="/redesign.css">
 <style>
 .product-page{margin:0;color:var(--ink);background:var(--paper)}
-.product-page .new-header{flex-direction:row;align-items:center}
+.product-page .new-header{flex-direction:row;align-items:center;min-height:68px;border-bottom:1px solid #e6e5e0}
 .product-page a:focus-visible{outline:2px solid #168b09;outline-offset:5px}
-.product-main{max-width:1260px;margin:auto;padding:clamp(28px,5vw,70px) clamp(20px,4vw,58px) clamp(42px,6vw,92px)}
-.product-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr);align-items:center;gap:clamp(24px,6vw,92px)}
-.product-title{margin:0;font:400 clamp(44px,6.3vw,90px)/.98 Anton,Impact,sans-serif;letter-spacing:-.01em;text-transform:uppercase;text-align:left}
-.product-byline{margin:16px 0 0;font-weight:800;text-align:left}
+.product-main{max-width:1170px;margin:auto;padding:clamp(30px,5vw,78px) clamp(20px,4vw,58px) clamp(42px,6vw,92px)}
+.product-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);align-items:center;gap:clamp(24px,6vw,92px)}
+.product-kicker{margin:0 0 15px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#55554d;text-align:left}
+.product-title{margin:0;max-width:12ch;font:800 clamp(42px,5.6vw,78px)/.97 Archivo,Arial,sans-serif;letter-spacing:-.065em;text-align:left;text-wrap:balance}
+.product-byline{margin:16px 0 0;font-size:15px;font-weight:650;color:#484840;text-align:left}
 .product-copy{max-width:49ch;margin:22px 0;font-size:clamp(17px,1.45vw,21px);line-height:1.55;text-align:left;color:inherit}
-.product-details{margin-top:24px;padding-top:18px;border-top:2px solid var(--ink)}
-.product-price{font:400 29px/1.1 Anton,Impact,sans-serif;margin:0 0 4px;color:inherit;text-align:left}
+.product-details{margin-top:24px;padding-top:18px;border-top:1px solid #ddded5}
+.product-price{font:800 27px/1.1 Archivo,Arial,sans-serif;margin:0 0 4px;color:inherit;text-align:left}
 .product-price small,.product-delivery{font:600 14px/1.45 Archivo,Arial,sans-serif}
 .product-delivery{margin:0 0 15px;color:inherit;text-align:left}
-.product-buy{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.product-buy[disabled]{background:#e8e8e3;color:#4a4a45;cursor:default}
+.product-page .product-buy{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:13px 22px;border:1px solid transparent;border-radius:6px;font-size:15px;text-transform:none;letter-spacing:0;text-decoration:none}
+.product-page .product-buy[disabled]{background:#e8e8e3;color:#4a4a45;cursor:default}
 .product-intro{margin:20px 0 0;font-size:clamp(21px,2.1vw,30px);font-weight:800;line-height:1.2;color:inherit;text-align:left}
 .product-copy{margin-top:12px}
 .product-dates,.product-status{margin:10px 0 0;font-size:14px;font-weight:700;color:inherit;text-align:left}
-.product-cover{margin:0;padding:clamp(16px,3vw,34px);border:2px solid var(--ink);background:var(--panel);box-shadow:8px 8px 0 var(--ink)}
-.product-cover img{display:block;width:min(100%,360px);height:auto;margin:auto}
-.product-footer{border-top:2px solid var(--ink)}
+.product-cover{margin:0;padding:clamp(22px,4vw,48px);background:#f3f2ed;border-radius:12px}
+.product-cover img{display:block;width:min(100%,320px);height:auto;margin:auto;box-shadow:0 10px 24px #12120d20}
+.product-footer{border-top:1px solid #e6e5e0}
 .product-footer > div{max-width:1260px;margin:auto;padding:22px clamp(20px,4vw,58px);display:flex;flex-wrap:wrap;gap:12px 25px;font-size:13px;font-weight:700}
 .product-footer a{color:inherit;text-decoration:underline;text-underline-offset:.2em}
 @media (max-width:740px){
  .product-grid{grid-template-columns:1fr}
  .product-main{padding-right:24px}
- .product-cover{justify-self:start;width:min(100% - 8px,350px)}
+ .product-cover{width:100%;margin-top:5px}
+ .product-cover img{width:min(100%,255px)}
  .product-buy{width:100%}
 }
 </style>
@@ -60,9 +62,9 @@ $ready = is_array($config) && !empty($config['enabled']) && !empty($config['secr
 <nav aria-label="Nawigacja"><a href="/">STRONA GŁÓWNA</a></nav>
 </header>
 <main class="product-main">
-<div class="eyebrow"><span>14 pytań na start</span><span>PDF</span></div>
 <div class="product-grid">
 <section aria-labelledby="product-name">
+<p class="product-kicker">14 pytań na start · PDF</p>
 <h1 class="product-title" id="product-name">Rozmowa, która buduje markę</h1>
 <p class="product-byline">Anna Nowosielska</p>
 <p class="product-intro">Zrób próbny wywiad o swojej marce.</p>
