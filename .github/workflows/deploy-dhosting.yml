@@ -23,3 +23,19 @@ jobs:
           protocol: ftps
           timeout: 300000
           dangerous-clean-slate: false
+
+      - name: Prepare private order documents
+        env:
+          DHOST_FTP_PASS: ${{ secrets.DHOST_FTP_PASS }}
+        run: |
+          set -eu
+          target='ftp://ostudios.ftp.dhosting.pl/pani-private'
+          credentials="iriph4_panirzecznik:${DHOST_FTP_PASS}"
+          if curl --silent --fail --ssl-reqd --user "$credentials" --head "$target/regulamin-zakupu.html" >/dev/null; then
+            exit 0
+          fi
+          curl --silent --show-error --fail --ssl-reqd --user "$credentials" \
+            --ftp-create-dirs --upload-file regulamin.html \
+            --quote '-RNFR pani-private/regulamin-zakupu.html.tmp' \
+            --quote '-RNTO pani-private/regulamin-zakupu.html' \
+            "$target/regulamin-zakupu.html.tmp"
