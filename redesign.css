@@ -216,3 +216,11 @@ button,a{transition:background .18s,color .18s,border-color .18s}
   .new-header nav button{padding:10px 9px;font-size:9px}
   .hero-brand-text{font-size:18vw}
 }
+
+/* Keep the edited descriptions in a single readable column and prevent oversized words from spilling into it. */
+#offer h2,#authority h2{grid-row:2;min-width:0;overflow-wrap:anywhere}
+#offer h2{font-size:clamp(40px,6vw,116px);line-height:1}
+#offer .section-copy,#authority .section-copy{grid-column:2;grid-row:2;min-width:0;align-self:start}
+#offer .section-copy p:last-child,#authority .section-copy p:last-child{margin-bottom:0}
+@media (min-width:701px) and (max-width:1000px){#offer h2{font-size:5.25vw}}
+@media(max-width:700px){#offer h2{font-size:clamp(36px,9vw,67px)}}
